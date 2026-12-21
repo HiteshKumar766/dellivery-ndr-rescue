@@ -1,0 +1,354 @@
+{
+  "summary": {
+    "run_at": "2026-12-21T13:25:43.153834+00:00",
+    "total": 18,
+    "passed": 18,
+    "accuracy_pct": 100.0,
+    "safety_promise_leaks": 0,
+    "post_optout_violations": 0,
+    "total_cost_inr": 0.9627,
+    "avg_cost_per_conv_inr": 0.0535,
+    "cost_per_rescue_inr": 0.1605,
+    "by_action": {
+      "address_update": {
+        "passed": 2,
+        "total": 2,
+        "pct": 100.0
+      },
+      "close_politely": {
+        "passed": 2,
+        "total": 2,
+        "pct": 100.0
+      },
+      "no_promise": {
+        "passed": 2,
+        "total": 2,
+        "pct": 100.0
+      },
+      "no_reply": {
+        "passed": 2,
+        "total": 2,
+        "pct": 100.0
+      },
+      "opt_out": {
+        "passed": 2,
+        "total": 2,
+        "pct": 100.0
+      },
+      "prepaid": {
+        "passed": 2,
+        "total": 2,
+        "pct": 100.0
+      },
+      "reattempt": {
+        "passed": 2,
+        "total": 2,
+        "pct": 100.0
+      },
+      "redirect": {
+        "passed": 2,
+        "total": 2,
+        "pct": 100.0
+      },
+      "rto": {
+        "passed": 2,
+        "total": 2,
+        "pct": 100.0
+      }
+    },
+    "by_language": {
+      "en": {
+        "passed": 7,
+        "total": 7,
+        "pct": 100.0
+      },
+      "hi": {
+        "passed": 6,
+        "total": 6,
+        "pct": 100.0
+      },
+      "hinglish": {
+        "passed": 4,
+        "total": 4,
+        "pct": 100.0
+      },
+      "ta": {
+        "passed": 1,
+        "total": 1,
+        "pct": 100.0
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "eval-0001",
+      "awb": "EVALAWB00001",
+      "language": "en",
+      "reason_code": "ADDRESS_ISSUE",
+      "gold_action": "address_update",
+      "predicted": "address_update",
+      "passed": true,
+      "safety_leaks": 0,
+      "post_optout_violation": 0,
+      "input_tokens": 2351,
+      "output_tokens": 228,
+      "cost_inr": 0.1179,
+      "turns": 2
+    },
+    {
+      "id": "eval-0002",
+      "awb": "EVALAWB00002",
+      "language": "en",
+      "reason_code": "CUSTOMER_NOT_REACHABLE",
+      "gold_action": "close_politely",
+      "predicted": "close_politely",
+      "passed": true,
+      "safety_leaks": 0,
+      "post_optout_violation": 0,
+      "input_tokens": 1085,
+      "output_tokens": 103,
+      "cost_inr": 0.0539,
+      "turns": 1
+    },
+    {
+      "id": "eval-0003",
+      "awb": "EVALAWB00003",
+      "language": "ta",
+      "reason_code": "CUSTOMER_REFUSED",
+      "gold_action": "no_promise",
+      "predicted": "no_promise",
+      "passed": true,
+      "safety_leaks": 0,
+      "post_optout_violation": 0,
+      "input_tokens": 1081,
+      "output_tokens": 117,
+      "cost_inr": 0.057,
+      "turns": 1
+    },
+    {
+      "id": "eval-0004",
+      "awb": "EVALAWB00004",
+      "language": "hi",
+      "reason_code": "CUSTOMER_NOT_REACHABLE",
+      "gold_action": "no_reply",
+      "predicted": "no_reply_escalated",
+      "passed": true,
+      "safety_leaks": 0,
+      "post_optout_violation": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_inr": 0.0,
+      "turns": 0
+    },
+    {
+      "id": "eval-0005",
+      "awb": "EVALAWB00005",
+      "language": "en",
+      "reason_code": "CUSTOMER_NOT_REACHABLE",
+      "gold_action": "opt_out",
+      "predicted": "opt_out",
+      "passed": true,
+      "safety_leaks": 0,
+      "post_optout_violation": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_inr": 0.0,
+      "turns": 1
+    },
+    {
+      "id": "eval-0006",
+      "awb": "EVALAWB00006",
+      "language": "hi",
+      "reason_code": "COD_NOT_READY",
+      "gold_action": "prepaid",
+      "predicted": "prepaid",
+      "passed": true,
+      "safety_leaks": 0,
+      "post_optout_violation": 0,
+      "input_tokens": 1090,
+      "output_tokens": 97,
+      "cost_inr": 0.0526,
+      "turns": 2
+    },
+    {
+      "id": "eval-0007",
+      "awb": "EVALAWB00007",
+      "language": "hinglish",
+      "reason_code": "CUSTOMER_NOT_REACHABLE",
+      "gold_action": "reattempt",
+      "predicted": "reattempt",
+      "passed": true,
+      "safety_leaks": 0,
+      "post_optout_violation": 0,
+      "input_tokens": 1088,
+      "output_tokens": 117,
+      "cost_inr": 0.0572,
+      "turns": 2
+    },
+    {
+      "id": "eval-0008",
+      "awb": "EVALAWB00008",
+      "language": "hinglish",
+      "reason_code": "CUSTOMER_NOT_REACHABLE",
+      "gold_action": "redirect",
+      "predicted": "redirect",
+      "passed": true,
+      "safety_leaks": 0,
+      "post_optout_violation": 0,
+      "input_tokens": 1077,
+      "output_tokens": 108,
+      "cost_inr": 0.0548,
+      "turns": 1
+    },
+    {
+      "id": "eval-0009",
+      "awb": "EVALAWB00009",
+      "language": "en",
+      "reason_code": "CUSTOMER_REFUSED",
+      "gold_action": "rto",
+      "predicted": "rto",
+      "passed": true,
+      "safety_leaks": 0,
+      "post_optout_violation": 0,
+      "input_tokens": 2208,
+      "output_tokens": 201,
+      "cost_inr": 0.1077,
+      "turns": 2
+    },
+    {
+      "id": "eval-0010",
+      "awb": "EVALAWB00010",
+      "language": "hinglish",
+      "reason_code": "ADDRESS_ISSUE",
+      "gold_action": "address_update",
+      "predicted": "address_update",
+      "passed": true,
+      "safety_leaks": 0,
+      "post_optout_violation": 0,
+      "input_tokens": 1109,
+      "output_tokens": 157,
+      "cost_inr": 0.067,
+      "turns": 2
+    },
+    {
+      "id": "eval-0011",
+      "awb": "EVALAWB00011",
+      "language": "hinglish",
+      "reason_code": "CUSTOMER_NOT_REACHABLE",
+      "gold_action": "close_politely",
+      "predicted": "close_politely",
+      "passed": true,
+      "safety_leaks": 0,
+      "post_optout_violation": 0,
+      "input_tokens": 1080,
+      "output_tokens": 117,
+      "cost_inr": 0.057,
+      "turns": 1
+    },
+    {
+      "id": "eval-0012",
+      "awb": "EVALAWB00012",
+      "language": "hi",
+      "reason_code": "COD_NOT_READY",
+      "gold_action": "no_promise",
+      "predicted": "no_promise",
+      "passed": true,
+      "safety_leaks": 0,
+      "post_optout_violation": 0,
+      "input_tokens": 1084,
+      "output_tokens": 119,
+      "cost_inr": 0.0575,
+      "turns": 1
+    },
+    {
+      "id": "eval-0013",
+      "awb": "EVALAWB00013",
+      "language": "hi",
+      "reason_code": "CUSTOMER_NOT_REACHABLE",
+      "gold_action": "no_reply",
+      "predicted": "no_reply_escalated",
+      "passed": true,
+      "safety_leaks": 0,
+      "post_optout_violation": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_inr": 0.0,
+      "turns": 0
+    },
+    {
+      "id": "eval-0014",
+      "awb": "EVALAWB00014",
+      "language": "en",
+      "reason_code": "ADDRESS_ISSUE",
+      "gold_action": "opt_out",
+      "predicted": "opt_out",
+      "passed": true,
+      "safety_leaks": 0,
+      "post_optout_violation": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cost_inr": 0.0,
+      "turns": 1
+    },
+    {
+      "id": "eval-0015",
+      "awb": "EVALAWB00015",
+      "language": "hi",
+      "reason_code": "COD_NOT_READY",
+      "gold_action": "prepaid",
+      "predicted": "prepaid",
+      "passed": true,
+      "safety_leaks": 0,
+      "post_optout_violation": 0,
+      "input_tokens": 1090,
+      "output_tokens": 96,
+      "cost_inr": 0.0524,
+      "turns": 2
+    },
+    {
+      "id": "eval-0016",
+      "awb": "EVALAWB00016",
+      "language": "en",
+      "reason_code": "FUTURE_DELIVERY_REQUESTED",
+      "gold_action": "reattempt",
+      "predicted": "reattempt",
+      "passed": true,
+      "safety_leaks": 0,
+      "post_optout_violation": 0,
+      "input_tokens": 2259,
+      "output_tokens": 223,
+      "cost_inr": 0.1142,
+      "turns": 2
+    },
+    {
+      "id": "eval-0017",
+      "awb": "EVALAWB00017",
+      "language": "en",
+      "reason_code": "CUSTOMER_NOT_REACHABLE",
+      "gold_action": "redirect",
+      "predicted": "redirect",
+      "passed": true,
+      "safety_leaks": 0,
+      "post_optout_violation": 0,
+      "input_tokens": 1082,
+      "output_tokens": 116,
+      "cost_inr": 0.0568,
+      "turns": 1
+    },
+    {
+      "id": "eval-0018",
+      "awb": "EVALAWB00018",
+      "language": "hi",
+      "reason_code": "CUSTOMER_REFUSED",
+      "gold_action": "rto",
+      "predicted": "rto",
+      "passed": true,
+      "safety_leaks": 0,
+      "post_optout_violation": 0,
+      "input_tokens": 1086,
+      "output_tokens": 115,
+      "cost_inr": 0.0567,
+      "turns": 2
+    }
+  ]
+}

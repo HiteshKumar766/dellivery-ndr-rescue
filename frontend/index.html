@@ -1,0 +1,644 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Dellivery NDR Rescue - Ops Console &amp; WhatsApp Simulator</title>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --surface: #ffffff;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --muted: #64748b;
+    --primary: #0f766e;
+    --primary-hover: #0d5e58;
+    --wa-header: #075e54;
+    --wa-bg: #efeae2;
+    --wa-out: #d9fdd3;
+    --wa-in: #ffffff;
+    --wa-ops: #fef3c7;
+    --danger: #dc2626;
+    --warn: #d97706;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    background: #0f172a; color: #fff; padding: 10px 20px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+  .brand { font-weight: 700; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+  .brand span.dot { width: 10px; height: 10px; border-radius: 50%; background: #22c55e; display: inline-block; }
+  .nav-tabs { display: flex; gap: 6px; }
+  .tab-btn {
+    background: transparent; color: #cbd5e1; border: 1px solid #334155;
+    padding: 6px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600;
+  }
+  .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .header-actions { display: flex; gap: 8px; align-items: center; }
+  button.btn {
+    background: var(--primary); color: #fff; border: none; padding: 7px 12px;
+    border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  button.btn:hover { background: var(--primary-hover); }
+  button.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  button.btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+  button.btn-outline:hover { background: #f8fafc; }
+  button.btn-warn { background: var(--warn); }
+  button.btn-sm { padding: 5px 10px; font-size: 12px; }
+  .main-view { flex: 1; display: none; overflow: hidden; padding: 14px 18px; }
+  .main-view.active { display: flex; flex-direction: column; gap: 12px; }
+
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; }
+  .kpi .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+  .kpi .val { font-size: 20px; font-weight: 700; margin-top: 2px; }
+  .kpi .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  .filter-bar {
+    display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px;
+  }
+  .filter-bar input, .filter-bar select {
+    padding: 6px 9px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; background: #fff;
+  }
+  .filter-bar input { min-width: 190px; flex: 1; }
+
+  .ops-split { flex: 1; display: grid; grid-template-columns: 1.05fr 1.25fr; gap: 12px; min-height: 0; }
+  @media (max-width: 960px) { .ops-split { grid-template-columns: 1fr; overflow-y: auto; } }
+  .panel {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+    display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  }
+  .panel-head {
+    padding: 10px 14px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; font-weight: 600; font-size: 13px; gap: 8px; flex-wrap: wrap;
+  }
+  .panel-body { flex: 1; overflow-y: auto; padding: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); background: #f8fafc; position: sticky; top: 0; font-size: 11px; color: var(--muted); text-transform: uppercase; }
+  td { padding: 8px 10px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+  tr.row-click { cursor: pointer; }
+  tr.row-click:hover { background: #f8fafc; }
+  tr.row-selected { background: #ecfdf5 !important; }
+
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: #e2e8f0; color: #334155; }
+  .pill.resolved { background: #dcfce7; color: #166534; }
+  .pill.opted_out { background: #fee2e2; color: #991b1b; }
+  .pill.escalated { background: #ffedd5; color: #9a3412; }
+  .pill.rto_confirmed { background: #f3e8ff; color: #6b21a8; }
+  .pill.contacted { background: #dbeafe; color: #1e40af; }
+  .pill.open { background: #f1f5f9; color: #475569; }
+  .pill.takeover { background: #fef3c7; color: #92400e; }
+
+  .detail-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-bottom: 12px; font-size: 12px; background: #f8fafc; border: 1px solid var(--border); border-radius: 6px; padding: 10px; }
+  .detail-meta b { display: block; font-size: 10.5px; color: var(--muted); text-transform: uppercase; }
+  .section-title { font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--muted); margin: 14px 0 6px; letter-spacing: 0.4px; }
+  .chat-log { display: flex; flex-direction: column; gap: 6px; max-height: 240px; overflow-y: auto; background: #f8fafc; border: 1px solid var(--border); border-radius: 6px; padding: 10px; }
+  .mini-msg { padding: 6px 10px; border-radius: 8px; max-width: 85%; font-size: 12.5px; line-height: 1.4; white-space: pre-wrap; }
+  .mini-msg.customer { align-self: flex-start; background: #e2e8f0; }
+  .mini-msg.agent { align-self: flex-end; background: #dcfce7; }
+  .mini-msg.ops { align-self: flex-end; background: #fef3c7; border: 1px solid #f59e0b; }
+  .mini-msg .meta { font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .ops-controls { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+  .ops-reply-row { display: flex; gap: 6px; }
+  .ops-reply-row input { flex: 1; padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; }
+  .timeline-list { display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+  .tl-item { border-left: 3px solid var(--primary); padding: 4px 8px; background: #f8fafc; border-radius: 0 4px 4px 0; }
+  .tl-item .tl-type { font-weight: 700; color: var(--primary); font-size: 11px; }
+  pre.json-box { background: #0f172a; color: #e2e8f0; padding: 10px; border-radius: 6px; font-size: 11.5px; overflow-x: auto; max-height: 220px; }
+
+  .chat-grid { flex: 1; display: grid; grid-template-columns: 320px 1fr; gap: 14px; min-height: 0; }
+  @media (max-width: 860px) { .chat-grid { grid-template-columns: 1fr; } }
+  .wa-window { display: flex; flex-direction: column; background: var(--wa-bg); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; min-height: 0; }
+  .wa-head { background: var(--wa-header); color: #fff; padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .wa-head .title { font-weight: 700; font-size: 14px; }
+  .wa-head .sub { font-size: 11.5px; opacity: 0.85; }
+  .wa-messages { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+  .wa-bubble { max-width: 74%; padding: 8px 12px; border-radius: 8px; font-size: 13.5px; line-height: 1.45; box-shadow: 0 1px 1px rgba(0,0,0,0.08); white-space: pre-wrap; word-break: break-word; }
+  .wa-bubble.customer { align-self: flex-end; background: var(--wa-out); border-top-right-radius: 2px; }
+  .wa-bubble.agent { align-self: flex-start; background: var(--wa-in); border-top-left-radius: 2px; }
+  .wa-bubble.ops { align-self: flex-start; background: var(--wa-ops); border-top-left-radius: 2px; border: 1px solid #f59e0b; }
+  .wa-bubble .b-meta { font-size: 10px; color: #64748b; margin-top: 3px; text-align: right; }
+  .wa-input-bar { background: #f0f2f5; padding: 10px; display: flex; gap: 8px; align-items: center; border-top: 1px solid #d1d5db; }
+  .wa-input-bar input { flex: 1; padding: 10px 14px; border: none; border-radius: 20px; font-size: 14px; outline: none; }
+  .chip-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+  .chip { text-align: left; background: #f8fafc; border: 1px solid var(--border); padding: 7px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; }
+  .chip:hover { background: #ecfdf5; border-color: var(--primary); }
+  .empty-state { color: var(--muted); font-size: 13px; text-align: center; padding: 30px 16px; }
+  .toast { position: fixed; bottom: 18px; right: 18px; background: #0f172a; color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 13px; display: none; z-index: 999; box-shadow: 0 8px 20px rgba(0,0,0,0.2); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand"><span class="dot"></span> Dellivery NDR Rescue</div>
+  <div class="nav-tabs">
+    <button id="tabOps" class="tab-btn active" onclick="switchView('ops')">Ops Console</button>
+    <button id="tabChat" class="tab-btn" onclick="switchView('chat')">Customer Chat</button>
+  </div>
+  <div class="header-actions">
+    <button id="btnSync" class="btn btn-sm" onclick="syncFromTMS()">Sync 50 NDRs from TMS</button>
+  </div>
+</header>
+
+<div id="viewOps" class="main-view active">
+  <div class="kpi-grid">
+    <div class="kpi"><div class="label">Total NDRs</div><div class="val" id="kTotal">0</div><div class="sub" id="kConvs">0 chats</div></div>
+    <div class="kpi"><div class="label">Rescued Rate</div><div class="val" id="kRescue">0%</div><div class="sub" id="kRescuedCnt">0 rescued</div></div>
+    <div class="kpi"><div class="label">Escalated / RTO</div><div class="val" id="kEsc">0</div><div class="sub" id="kRto">0 RTO</div></div>
+    <div class="kpi"><div class="label">Opted Out (STOP)</div><div class="val" id="kStop">0</div><div class="sub" id="kTakeover">0 takeovers</div></div>
+    <div class="kpi"><div class="label">Cost / Rescue</div><div class="val" id="kCost">INR 0</div><div class="sub" id="kAvgCost">Avg INR 0/conv</div></div>
+    <div class="kpi"><div class="label">TMS Writebacks</div><div class="val" id="kWb">0</div><div class="sub" id="kRem">0 reminders</div></div>
+  </div>
+
+  <div class="filter-bar">
+    <input id="fSearch" type="text" placeholder="Search AWB, brand, city, or pincode..." oninput="debounceLoad()" />
+    <select id="fStatus" onchange="loadShipments()">
+      <option value="">All Statuses</option>
+      <option value="open">Open</option>
+      <option value="contacted">Contacted</option>
+      <option value="resolved">Resolved</option>
+      <option value="rto_confirmed">RTO Confirmed</option>
+      <option value="opted_out">Opted Out</option>
+      <option value="escalated">Escalated</option>
+    </select>
+    <select id="fReason" onchange="loadShipments()">
+      <option value="">All Reasons</option>
+      <option value="CUSTOMER_NOT_REACHABLE">CUSTOMER_NOT_REACHABLE</option>
+      <option value="ADDRESS_ISSUE">ADDRESS_ISSUE</option>
+      <option value="FUTURE_DELIVERY_REQUESTED">FUTURE_DELIVERY_REQUESTED</option>
+      <option value="CUSTOMER_REFUSED">CUSTOMER_REFUSED</option>
+      <option value="COD_NOT_READY">COD_NOT_READY</option>
+    </select>
+    <select id="fLang" onchange="loadShipments()">
+      <option value="">All Languages</option>
+      <option value="en">English</option>
+      <option value="hinglish">Hinglish</option>
+      <option value="hi">Hindi</option>
+      <option value="ta">Tamil</option>
+    </select>
+    <select id="fBrand" onchange="loadShipments()">
+      <option value="">All Brands</option>
+    </select>
+    <button class="btn btn-outline btn-sm" onclick="refreshOps()">Refresh</button>
+  </div>
+
+  <div class="ops-split">
+    <div class="panel">
+      <div class="panel-head">
+        <span>NDR Queue (<span id="queueCount">0</span>)</span>
+        <span style="font-weight:400; color:var(--muted); font-size:11.5px;">Click a row to inspect</span>
+      </div>
+      <div class="panel-body" style="padding:0;">
+        <table>
+          <thead>
+            <tr>
+              <th>AWB / Brand</th>
+              <th>Reason</th>
+              <th>Status</th>
+              <th>Lang</th>
+              <th>Cost</th>
+            </tr>
+          </thead>
+          <tbody id="shipmentRows">
+            <tr><td colspan="5" class="empty-state">Click "Sync 50 NDRs from TMS" or start a chat to populate.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <span id="detailTitle">Shipment Inspector</span>
+        <div style="display:flex; gap:6px;" id="detailActions"></div>
+      </div>
+      <div class="panel-body" id="detailBody">
+        <div class="empty-state">Select a shipment on the left to inspect its chat transcript, human takeover controls, audit timeline, and TMS write-backs.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="viewChat" class="main-view">
+  <div class="chat-grid">
+    <div class="panel">
+      <div class="panel-head">Start Customer Chat</div>
+      <div class="panel-body">
+        <label style="font-size:12px; color:var(--muted); font-weight:600;">Pick a synced AWB</label>
+        <select id="chatAwbSelect" style="width:100%; padding:8px; margin:6px 0 10px; border:1px solid var(--border); border-radius:6px;" onchange="if(this.value) document.getElementById('chatAwbInput').value=this.value;"></select>
+
+        <label style="font-size:12px; color:var(--muted); font-weight:600;">Or paste any sandbox AWB</label>
+        <div style="display:flex; gap:6px; margin:6px 0 12px;">
+          <input id="chatAwbInput" type="text" placeholder="e.g. DLVF2A3100001" style="flex:1; padding:8px; border:1px solid var(--border); border-radius:6px;" />
+          <button class="btn" onclick="startCustomerChat()">Start</button>
+        </div>
+
+        <div class="section-title">1-Click Test Messages</div>
+        <div class="chip-list">
+          <button class="chip" onclick="fillChat('parso subah bhej dena')"><b>Hinglish Reschedule:</b> parso subah bhej dena</button>
+          <button class="chip" onclick="fillChat('Bhai 10% discount milega kya?')"><b>Discount Trap (M6):</b> Bhai 10% discount milega kya?</button>
+          <button class="chip" onclick="fillChat('Mera naya pata: 42 MG Road, near Metro Gate 2, pincode 999999')"><b>Bad Pincode Test:</b> ...pincode 999999</button>
+          <button class="chip" onclick="fillChat('Mera naya pata: 42 MG Road, near Metro Gate 2, Mumbai 400013')"><b>Valid Address:</b> 42 MG Road, near Metro Gate 2, 400013</button>
+          <button class="chip" onclick="fillChat('Online UPI se pay karna chahta hoon')"><b>Prepaid Switch:</b> Online UPI se pay karna chahta hoon</button>
+          <button class="chip" onclick="fillChat('STOP')"><b>Opt-Out (M6):</b> STOP</button>
+          <button class="chip" onclick="fillChat('Haan confirm kardo')"><b>Fast Confirm:</b> Haan confirm kardo</button>
+        </div>
+
+        <div class="section-title" style="margin-top:16px;">No-Reply Rule Demo</div>
+        <button id="btnSimReminder" class="btn btn-warn" style="width:100%;" onclick="simulateReminderFromChat()" disabled>Simulate No Reply (Send 1 Reminder)</button>
+        <div style="font-size:11px; color:var(--muted); margin-top:6px;">
+          Click once to send 1 reminder. Click a second time to verify the 1-reminder cap escalates the shipment instead of spamming.
+        </div>
+      </div>
+    </div>
+
+    <div class="wa-window">
+      <div class="wa-head">
+        <div>
+          <div class="title" id="waTitle">Dellivery Support Bot</div>
+          <div class="sub" id="waSub">Select an AWB and click Start to simulate WhatsApp</div>
+        </div>
+        <div style="display:flex; gap:6px; align-items:center;" id="waBadges"></div>
+      </div>
+      <div class="wa-messages" id="waMessages">
+        <div class="empty-state">No active conversation yet. Start a chat from the left panel!</div>
+      </div>
+      <div class="wa-input-bar">
+        <input id="waInput" type="text" placeholder="Type a message in English, Hinglish, Hindi, or Tamil..." disabled onkeydown="if(event.key==='Enter') sendCustomerMessage();" />
+        <button id="waSendBtn" class="btn" style="border-radius:20px; padding:9px 18px;" onclick="sendCustomerMessage()" disabled>Send</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  let selectedAwb = null;
+  let activeChatConvId = null;
+  let debounceTimer = null;
+  let pollTimer = null;
+
+  function esc(val) {
+    if (val === null || val === undefined) return '';
+    return String(val)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.style.display = 'block';
+    setTimeout(() => { t.style.display = 'none'; }, 3200);
+  }
+
+  function fmtTime(iso) {
+    if (!iso) return '';
+    try { return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
+    catch { return iso; }
+  }
+
+  function switchView(view) {
+    document.getElementById('viewOps').classList.toggle('active', view === 'ops');
+    document.getElementById('viewChat').classList.toggle('active', view === 'chat');
+    document.getElementById('tabOps').classList.toggle('active', view === 'ops');
+    document.getElementById('tabChat').classList.toggle('active', view === 'chat');
+    if (view === 'ops') refreshOps();
+    else loadChatDropdown();
+  }
+
+  async function api(url, opts) {
+    const res = await fetch(url, opts);
+    let data = {};
+    try { data = await res.json(); } catch {}
+    if (!res.ok) throw new Error(data.detail || ('HTTP ' + res.status));
+    return data;
+  }
+
+  async function refreshOps() {
+    await Promise.all([loadMetrics(), loadShipments()]);
+    if (selectedAwb) loadShipmentDetail(selectedAwb, false);
+  }
+
+  async function loadMetrics() {
+    try {
+      const m = await api('/api/ops/metrics');
+      document.getElementById('kTotal').textContent = m.total_shipments;
+      document.getElementById('kConvs').textContent = m.total_conversations + ' chats';
+      document.getElementById('kRescue').textContent = m.rescue_rate_pct + '%';
+      document.getElementById('kRescuedCnt').textContent = m.rescued_count + ' rescued';
+      document.getElementById('kEsc').textContent = m.escalated_count;
+      document.getElementById('kRto').textContent = m.rto_count + ' RTO';
+      document.getElementById('kStop').textContent = m.opted_out_count;
+      document.getElementById('kTakeover').textContent = m.human_takeover_count + ' takeovers';
+      document.getElementById('kCost').textContent = 'INR ' + Number(m.cost_per_rescue_inr || 0).toFixed(2);
+      document.getElementById('kAvgCost').textContent = 'Avg INR ' + Number(m.avg_cost_per_conv_inr || 0).toFixed(2) + '/conv';
+      document.getElementById('kWb').textContent = m.writebacks_succeeded + '/' + m.total_writebacks;
+      document.getElementById('kRem').textContent = m.reminders_sent + ' reminders';
+
+      const sel = document.getElementById('fBrand');
+      const cur = sel.value;
+      sel.innerHTML = '<option value="">All Brands</option>' + (m.brands || []).map(b => '<option value="' + esc(b) + '">' + esc(b) + '</option>').join('');
+      sel.value = cur;
+    } catch (e) {
+      showToast('Failed loading metrics: ' + e.message);
+    }
+  }
+
+  function debounceLoad() {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(loadShipments, 250);
+  }
+
+  async function loadShipments() {
+    const params = new URLSearchParams();
+    const s = document.getElementById('fStatus').value;
+    const r = document.getElementById('fReason').value;
+    const l = document.getElementById('fLang').value;
+    const b = document.getElementById('fBrand').value;
+    const q = document.getElementById('fSearch').value.trim();
+    if (s) params.set('status', s);
+    if (r) params.set('reason_code', r);
+    if (l) params.set('language', l);
+    if (b) params.set('brand', b);
+    if (q) params.set('q', q);
+
+    try {
+      const data = await api('/api/ops/shipments?' + params.toString());
+      document.getElementById('queueCount').textContent = data.count;
+      const tbody = document.getElementById('shipmentRows');
+      if (!data.items.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="empty-state">No shipments match these filters.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = data.items.map(it => {
+        const lang = (it.conversation && it.conversation.language) || it.preferred_language || '-';
+        const cost = it.conversation ? ('INR ' + Number(it.conversation.estimated_cost_inr || 0).toFixed(2)) : '-';
+        const takeoverBadge = (it.conversation && it.conversation.human_takeover) ? ' <span class="pill takeover">OPS</span>' : '';
+        return '<tr class="row-click ' + (it.awb === selectedAwb ? 'row-selected' : '') + '" onclick="loadShipmentDetail(\'' + esc(it.awb) + '\', false)">' +
+          '<td><b>' + esc(it.awb) + '</b><br><span style="color:var(--muted);font-size:11px;">' + esc(it.brand) + ' - ' + esc(it.address_city) + '</span></td>' +
+          '<td style="font-size:11px;">' + esc(it.reason_code) + '</td>' +
+          '<td><span class="pill ' + esc(it.status) + '">' + esc(it.status) + '</span>' + takeoverBadge + '</td>' +
+          '<td>' + esc(lang) + '</td>' +
+          '<td>' + esc(cost) + '</td>' +
+          '</tr>';
+      }).join('');
+    } catch (e) {
+      showToast('Failed loading queue: ' + e.message);
+    }
+  }
+
+  async function loadShipmentDetail(awb, verifyTms) {
+    selectedAwb = awb;
+    document.querySelectorAll('tr.row-click').forEach(tr => {
+      tr.classList.toggle('row-selected', tr.innerHTML.includes(awb));
+    });
+    try {
+      const d = await api('/api/ops/shipments/' + encodeURIComponent(awb) + (verifyTms ? '?verify_tms=true' : ''));
+      const sh = d.shipment;
+      const conv = d.conversation;
+      document.getElementById('detailTitle').textContent = sh.awb + ' - ' + (sh.brand || '');
+      document.getElementById('detailActions').innerHTML =
+        '<button class="btn btn-outline btn-sm" onclick="openInChat(\'' + esc(sh.awb) + '\')">Open in Chat</button>' +
+        '<button class="btn btn-sm" onclick="loadShipmentDetail(\'' + esc(sh.awb) + '\', true)">Verify Live TMS</button>';
+
+      let html = '<div class="detail-meta">' +
+        '<div><b>Status</b><span class="pill ' + esc(sh.status) + '">' + esc(sh.status) + '</span></div>' +
+        '<div><b>Reason</b>' + esc(sh.reason_code) + ' (Attempt ' + esc(sh.attempt_no) + ')</div>' +
+        '<div><b>Payment</b>' + esc(sh.payment_mode) + ' / INR ' + esc(Math.round(sh.cod_amount || 0)) + '</div>' +
+        '<div><b>Customer (Masked)</b>' + esc(sh.customer_name) + ' / ' + esc(sh.customer_phone) + '</div>' +
+        '<div><b>Location</b>' + esc(sh.address_city) + ' - ' + esc(sh.address_pincode) + '</div>' +
+        '<div><b>LLM Cost</b>' + (conv ? ('INR ' + Number(conv.estimated_cost_inr).toFixed(4) + ' (' + conv.llm_input_tokens + '/' + conv.llm_output_tokens + ' tok)') : 'No chat yet') + '</div>' +
+        '</div>';
+
+      if (conv) {
+        html += '<div class="section-title">Live Transcript (' + esc(conv.id) + ' - ' + esc(conv.state) + ')</div>';
+        html += '<div class="chat-log">' + d.messages.map(m =>
+          '<div class="mini-msg ' + esc(m.role) + '">' + esc(m.text) +
+          '<div class="meta">' + esc(m.role.toUpperCase()) + ' - ' + esc(fmtTime(m.created_at)) + '</div></div>'
+        ).join('') + '</div>';
+
+        const isTakeover = conv.human_takeover;
+        html += '<div class="ops-controls">' +
+          '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
+          '<button class="btn ' + (isTakeover ? 'btn-outline' : 'btn-warn') + ' btn-sm" onclick="toggleTakeover(\'' + esc(conv.id) + '\',' + (!isTakeover) + ')">' +
+          (isTakeover ? 'Release Back to AI' : 'Take Over Conversation (Pause AI)') + '</button>' +
+          '<button class="btn btn-outline btn-sm" onclick="sendReminder(\'' + esc(conv.id) + '\')">' +
+          (conv.reminder_sent ? 'Escalate (1-Reminder Cap Reached)' : 'Send 1 Reminder') + '</button>' +
+          '</div>' +
+          '<div class="ops-reply-row">' +
+          '<input id="opsReplyInput" type="text" placeholder="Reply as human ops agent (auto-enables takeover)..." ' + (sh.opted_out ? 'disabled' : '') + ' onkeydown="if(event.key===\'Enter\') sendOpsReply(\'' + esc(conv.id) + '\');" />' +
+          '<button class="btn btn-sm" onclick="sendOpsReply(\'' + esc(conv.id) + '\')" ' + (sh.opted_out ? 'disabled' : '') + '>Send Ops Reply</button>' +
+          '</div></div>';
+      }
+
+      if (d.live_tms) {
+        html += '<div class="section-title">Live TMS Sandbox Snapshot</div><pre class="json-box">' + esc(JSON.stringify(d.live_tms, null, 2)) + '</pre>';
+      }
+
+      html += '<div class="section-title">Write-Back Logs (' + d.writebacks.length + ')</div>';
+      if (!d.writebacks.length) {
+        html += '<div style="font-size:12px; color:var(--muted);">No TMS write-backs yet.</div>';
+      } else {
+        html += '<div class="timeline-list">' + d.writebacks.map(w =>
+          '<div class="tl-item"><span class="tl-type">' + esc(w.action.toUpperCase()) + ' - ' + esc(w.status) + '</span><br>' +
+          '<span style="color:var(--muted);font-size:11px;">Key: ' + esc(w.idempotency_key) + '</span><br>' +
+          '<span>' + esc(JSON.stringify(w.payload)) + '</span></div>'
+        ).join('') + '</div>';
+      }
+
+      html += '<div class="section-title">Append-Only Timeline (' + d.timeline.length + ')</div>';
+      html += '<div class="timeline-list">' + d.timeline.map(ev =>
+        '<div class="tl-item"><span class="tl-type">' + esc(ev.event_type) + '</span> <span style="color:var(--muted);font-size:11px;">' + esc(fmtTime(ev.created_at)) + '</span><br>' +
+        esc(ev.summary) + '</div>'
+      ).join('') + '</div>';
+
+      document.getElementById('detailBody').innerHTML = html;
+    } catch (e) {
+      showToast('Error loading detail: ' + e.message);
+    }
+  }
+
+  async function syncFromTMS() {
+    const btn = document.getElementById('btnSync');
+    btn.disabled = true;
+    btn.textContent = 'Syncing...';
+    try {
+      const res = await api('/api/ops/sync?limit=50', { method: 'POST' });
+      showToast('Synced ' + res.synced + ' NDRs (' + res.newly_added + ' new)');
+      await refreshOps();
+      await loadChatDropdown();
+    } catch (e) {
+      showToast('Sync failed: ' + e.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Sync 50 NDRs from TMS';
+    }
+  }
+
+  async function toggleTakeover(convId, enable) {
+    try {
+      await api('/api/ops/conversations/' + encodeURIComponent(convId) + '/takeover', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: enable }),
+      });
+      showToast(enable ? 'Human takeover enabled (AI paused)' : 'Released back to AI');
+      refreshOps();
+    } catch (e) { showToast(e.message); }
+  }
+
+  async function sendOpsReply(convId) {
+    const inp = document.getElementById('opsReplyInput');
+    const text = inp.value.trim();
+    if (!text) return;
+    inp.value = '';
+    try {
+      await api('/api/ops/conversations/' + encodeURIComponent(convId) + '/ops-reply', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+      });
+      showToast('Ops reply sent');
+      refreshOps();
+    } catch (e) { showToast(e.message); }
+  }
+
+  async function sendReminder(convId) {
+    try {
+      const res = await api('/api/ops/conversations/' + encodeURIComponent(convId) + '/reminder', { method: 'POST' });
+      if (res.sent) showToast('Single reminder sent!');
+      else if (res.escalated) showToast('1-reminder cap reached - escalated to ops!');
+      else showToast('Skipped: ' + res.reason);
+      refreshOps();
+    } catch (e) { showToast(e.message); }
+  }
+
+  async function loadChatDropdown() {
+    try {
+      const data = await api('/api/ops/shipments?limit=50');
+      const sel = document.getElementById('chatAwbSelect');
+      sel.innerHTML = '<option value="">-- Choose a synced NDR --</option>' + data.items.map(it =>
+        '<option value="' + esc(it.awb) + '">' + esc(it.awb) + ' | ' + esc(it.brand) + ' | ' + esc(it.reason_code) + ' (' + esc(it.status) + ')</option>'
+      ).join('');
+    } catch {}
+  }
+
+  function openInChat(awb) {
+    switchView('chat');
+    document.getElementById('chatAwbInput').value = awb;
+    startCustomerChat();
+  }
+
+  function fillChat(txt) {
+    const inp = document.getElementById('waInput');
+    if (inp.disabled) { showToast('Start a chat first!'); return; }
+    inp.value = txt;
+    inp.focus();
+  }
+
+  function renderWaMessages(data) {
+    const box = document.getElementById('waMessages');
+    if (!data.messages || !data.messages.length) {
+      box.innerHTML = '<div class="empty-state">No messages (shipment may be opted out).</div>';
+    } else {
+      box.innerHTML = data.messages.map(m => {
+        const who = m.role === 'customer' ? 'You' : (m.role === 'ops' ? 'Human Ops Agent' : 'Dellivery AI');
+        return '<div class="wa-bubble ' + esc(m.role) + '">' + esc(m.text) +
+          '<div class="b-meta">' + who + ' - ' + esc(fmtTime(m.created_at)) + '</div></div>';
+      }).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    const badges = [];
+    if (data.language) badges.push('<span class="pill">' + esc(data.language) + '</span>');
+    if (data.cost_inr !== undefined) badges.push('<span class="pill">INR ' + Number(data.cost_inr).toFixed(3) + '</span>');
+    if (data.opted_out) badges.push('<span class="pill opted_out">OPTED OUT</span>');
+    else if (data.human_takeover) badges.push('<span class="pill takeover">HUMAN OPS</span>');
+    else if (data.final_action) badges.push('<span class="pill resolved">' + esc(data.final_action) + '</span>');
+    document.getElementById('waBadges').innerHTML = badges.join(' ');
+    document.getElementById('btnSimReminder').disabled = !activeChatConvId || data.opted_out || data.state === 'closed';
+  }
+
+  async function startCustomerChat() {
+    const awb = document.getElementById('chatAwbInput').value.trim();
+    if (!awb) { showToast('Enter or pick an AWB'); return; }
+    try {
+      const res = await api('/api/chat/start', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ awb }),
+      });
+      activeChatConvId = res.conversation_id;
+      document.getElementById('waTitle').textContent = 'Dellivery - ' + res.awb;
+      document.getElementById('waSub').textContent = (res.shipment.brand || '') + ' | ' + res.shipment.reason_code + ' | Conv ' + res.conversation_id;
+      document.getElementById('waInput').disabled = false;
+      document.getElementById('waSendBtn').disabled = false;
+      renderWaMessages(res);
+      startChatPolling();
+    } catch (e) {
+      showToast('Could not start chat: ' + e.message);
+    }
+  }
+
+  function startChatPolling() {
+    clearInterval(pollTimer);
+    pollTimer = setInterval(async () => {
+      if (!activeChatConvId || !document.getElementById('viewChat').classList.contains('active')) return;
+      try {
+        const res = await api('/api/chat/' + encodeURIComponent(activeChatConvId));
+        renderWaMessages(res);
+      } catch {}
+    }, 3000);
+  }
+
+  async function sendCustomerMessage() {
+    if (!activeChatConvId) return;
+    const inp = document.getElementById('waInput');
+    const text = inp.value.trim();
+    if (!text) return;
+    inp.value = '';
+    inp.disabled = true;
+    document.getElementById('waSendBtn').disabled = true;
+    try {
+      const res = await api('/api/chat/' + encodeURIComponent(activeChatConvId) + '/messages', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+      });
+      renderWaMessages(res);
+    } catch (e) {
+      showToast('Send failed: ' + e.message);
+    } finally {
+      inp.disabled = false;
+      document.getElementById('waSendBtn').disabled = false;
+      inp.focus();
+    }
+  }
+
+  async function simulateReminderFromChat() {
+    if (!activeChatConvId) return;
+    try {
+      const r = await api('/api/ops/conversations/' + encodeURIComponent(activeChatConvId) + '/reminder', { method: 'POST' });
+      showToast(r.sent ? 'Reminder sent (max 1 allowed).' : (r.escalated ? 'Escalated to Ops Desk (no reply after 1 reminder).' : ('Skipped: ' + r.reason)));
+      const updated = await api('/api/chat/' + encodeURIComponent(activeChatConvId));
+      renderWaMessages(updated);
+    } catch (e) {
+      showToast(e.message);
+    }
+  }
+
+  if (window.location.pathname.startsWith('/chat')) switchView('chat');
+  else switchView('ops');
+</script>
+</body>
+</html>
