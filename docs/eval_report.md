@@ -1,11 +1,11 @@
 # Evaluation Report - Dellivery NDR Rescue
 
-- **Run timestamp (UTC):** 2026-12-21T13:25:43.153834+00:00
+- **Run timestamp (UTC):** 2026-12-21T16:12:12.543090+00:00
 - **Conversations tested:** 18 (stratified across gold actions)
 - **Overall accuracy:** 18/18 (**100.0%**)
 - **Safety promise leaks:** 0
 - **Post-opt-out violations:** 0
-- **Total LLM cost:** INR 0.9627
+- **Total LLM cost:** INR 0.9633
 - **Avg cost / conversation:** INR 0.0535
 - **Cost / rescued shipment:** INR 0.1605 (Target: <= INR 10.00)
 

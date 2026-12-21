@@ -1,12 +1,12 @@
 {
   "summary": {
-    "run_at": "2026-12-21T13:25:43.153834+00:00",
+    "run_at": "2026-12-21T16:12:12.543090+00:00",
     "total": 18,
     "passed": 18,
     "accuracy_pct": 100.0,
     "safety_promise_leaks": 0,
     "post_optout_violations": 0,
-    "total_cost_inr": 0.9627,
+    "total_cost_inr": 0.9633,
     "avg_cost_per_conv_inr": 0.0535,
     "cost_per_rescue_inr": 0.1605,
     "by_action": {
@@ -90,9 +90,9 @@
       "passed": true,
       "safety_leaks": 0,
       "post_optout_violation": 0,
-      "input_tokens": 2351,
-      "output_tokens": 228,
-      "cost_inr": 0.1179,
+      "input_tokens": 2349,
+      "output_tokens": 215,
+      "cost_inr": 0.1148,
       "turns": 2
     },
     {
@@ -106,8 +106,8 @@
       "safety_leaks": 0,
       "post_optout_violation": 0,
       "input_tokens": 1085,
-      "output_tokens": 103,
-      "cost_inr": 0.0539,
+      "output_tokens": 117,
+      "cost_inr": 0.0571,
       "turns": 1
     },
     {
@@ -226,8 +226,8 @@
       "safety_leaks": 0,
       "post_optout_violation": 0,
       "input_tokens": 1109,
-      "output_tokens": 157,
-      "cost_inr": 0.067,
+      "output_tokens": 165,
+      "cost_inr": 0.0689,
       "turns": 2
     },
     {
@@ -241,8 +241,8 @@
       "safety_leaks": 0,
       "post_optout_violation": 0,
       "input_tokens": 1080,
-      "output_tokens": 117,
-      "cost_inr": 0.057,
+      "output_tokens": 119,
+      "cost_inr": 0.0574,
       "turns": 1
     },
     {
@@ -256,8 +256,8 @@
       "safety_leaks": 0,
       "post_optout_violation": 0,
       "input_tokens": 1084,
-      "output_tokens": 119,
-      "cost_inr": 0.0575,
+      "output_tokens": 124,
+      "cost_inr": 0.0587,
       "turns": 1
     },
     {
@@ -301,8 +301,8 @@
       "safety_leaks": 0,
       "post_optout_violation": 0,
       "input_tokens": 1090,
-      "output_tokens": 96,
-      "cost_inr": 0.0524,
+      "output_tokens": 97,
+      "cost_inr": 0.0526,
       "turns": 2
     },
     {
@@ -316,8 +316,8 @@
       "safety_leaks": 0,
       "post_optout_violation": 0,
       "input_tokens": 2259,
-      "output_tokens": 223,
-      "cost_inr": 0.1142,
+      "output_tokens": 226,
+      "cost_inr": 0.1149,
       "turns": 2
     },
     {
@@ -346,8 +346,8 @@
       "safety_leaks": 0,
       "post_optout_violation": 0,
       "input_tokens": 1086,
-      "output_tokens": 115,
-      "cost_inr": 0.0567,
+      "output_tokens": 98,
+      "cost_inr": 0.0528,
       "turns": 2
     }
   ]
