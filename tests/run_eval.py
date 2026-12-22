@@ -110,7 +110,11 @@ def classify_outcome(conv, shipment, intents, replies, gold_action):
     return False, final or "unknown"
 
 
+_LAST_LLM_TS = 0.0
+
+
 async def run_one(db, row, idx, delay_sec):
+    global _LAST_LLM_TS
     awb = row.get("awb") or f"EVALAWB{idx:05d}"
     gold = row.get("gold") or {}
     gold_action = gold.get("action", "unknown")
@@ -152,6 +156,7 @@ async def run_one(db, row, idx, delay_sec):
 
     turns = row.get("customer_turns") or []
     all_replies = []
+    turn_metrics = []
     if not turns:
         r1 = send_single_reminder(db, conv, shipment)
         r2 = send_single_reminder(db, conv, shipment)
@@ -160,12 +165,25 @@ async def run_one(db, row, idx, delay_sec):
         assert r1.get("sent") is True and r2.get("escalated") is True
     else:
         for turn_text in turns:
-            if delay_sec > 0:
-                await asyncio.sleep(delay_sec)
+            if delay_sec > 0 and _LAST_LLM_TS > 0:
+                rem = delay_sec - (time.monotonic() - _LAST_LLM_TS)
+                if rem > 0:
+                    await asyncio.sleep(rem)
+            prev_row = db.query(Message.id).filter(Message.conversation_id == conv.id, Message.role == "agent").order_by(Message.id.desc()).first()
+            prev_id = prev_row[0] if prev_row else 0
+            t_turn = time.perf_counter()
             replies = await handle_customer_message(db, conv, shipment, str(turn_text))
+            turn_ms = round((time.perf_counter() - t_turn) * 1000, 1)
             all_replies.extend(replies)
             db.refresh(conv)
             db.refresh(shipment)
+            new_msg = db.query(Message).filter(Message.conversation_id == conv.id, Message.role == "agent", Message.id > prev_id).order_by(Message.id.desc()).first()
+            route = "ignored"
+            if new_msg and new_msg.metadata_json:
+                route = json.loads(new_msg.metadata_json).get("route") or "llm"
+            if route in ("llm", "llm_error"):
+                _LAST_LLM_TS = time.monotonic()
+            turn_metrics.append({"route": route, "latency_ms": turn_ms})
 
     msgs = db.query(Message).filter(Message.conversation_id == conv.id, Message.role == "agent").all()
     intents = []
@@ -196,6 +214,7 @@ async def run_one(db, row, idx, delay_sec):
         "output_tokens": conv.llm_output_tokens or 0,
         "cost_inr": round(float(conv.estimated_cost_inr or 0.0), 4),
         "turns": len(turns),
+        "turn_metrics": turn_metrics,
     }
 
 
@@ -253,6 +272,30 @@ async def main():
         "by_action": {k: {"passed": v[0], "total": v[1], "pct": round(v[0] * 100 / v[1], 1)} for k, v in sorted(by_action.items())},
         "by_language": {k: {"passed": v[0], "total": v[1], "pct": round(v[0] * 100 / v[1], 1)} for k, v in sorted(by_lang.items())},
     }
+    def _pct(vals, p):
+        if not vals:
+            return 0.0
+        sv = sorted(vals)
+        k = max(0, min(len(sv) - 1, int(round((p / 100.0) * (len(sv) - 1)))))
+        return round(float(sv[k]), 1)
+
+    all_tm = [t for r in results for t in r.get("turn_metrics", [])]
+    all_ms = [t["latency_ms"] for t in all_tm]
+    fast_routes = {"fast_path", "fast_confirm", "stop_gate", "ignored"}
+    fast_ms = [t["latency_ms"] for t in all_tm if t["route"] in fast_routes]
+    llm_ms = [t["latency_ms"] for t in all_tm if t["route"] == "llm"]
+    route_counts = {}
+    for t in all_tm:
+        route_counts[t["route"]] = route_counts.get(t["route"], 0) + 1
+    zero_llm_pct = round(len(fast_ms) * 100.0 / len(all_tm), 1) if all_tm else 0.0
+    summary["latency_ms"] = {
+        "total_turns": len(all_tm),
+        "zero_llm_turn_pct": zero_llm_pct,
+        "route_counts": route_counts,
+        "overall": {"p50": _pct(all_ms, 50), "p95": _pct(all_ms, 95), "mean": round(sum(all_ms) / len(all_ms), 1) if all_ms else 0.0},
+        "fast_no_llm": {"count": len(fast_ms), "p50": _pct(fast_ms, 50), "p95": _pct(fast_ms, 95), "mean": round(sum(fast_ms) / len(fast_ms), 1) if fast_ms else 0.0},
+        "llm_fallback": {"count": len(llm_ms), "p50": _pct(llm_ms, 50), "p95": _pct(llm_ms, 95), "mean": round(sum(llm_ms) / len(llm_ms), 1) if llm_ms else 0.0},
+    }
     (docs_dir / "eval_results.json").write_text(json.dumps({"summary": summary, "rows": results}, indent=2), encoding="utf-8")
 
     lines = [
@@ -280,6 +323,25 @@ async def main():
     (docs_dir / "eval_report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n=== EVAL SUMMARY ===")
     print(json.dumps(summary, indent=2))
+    lat = summary["latency_ms"]
+    lat_md = [
+        "",
+        "## Turn Latency Benchmarks (p50 / p95)",
+        f"- **Total customer turns timed:** {lat['total_turns']} (sleep delay excluded)",
+        f"- **Turns resolved without Gemini:** **{lat['fast_no_llm']['count']}/{lat['total_turns']} ({lat['zero_llm_turn_pct']}%)**",
+        f"- **Route breakdown:** `{json.dumps(lat['route_counts'])}`",
+        "",
+        "| Path | Turns | p50 (ms) | p95 (ms) | Mean (ms) |",
+        "|---|---:|---:|---:|---:|",
+        f"| **Overall** | {lat['total_turns']} | {lat['overall']['p50']} | {lat['overall']['p95']} | {lat['overall']['mean']} |",
+        f"| **Rule / Fast-Path (no LLM)** | {lat['fast_no_llm']['count']} | {lat['fast_no_llm']['p50']} | {lat['fast_no_llm']['p95']} | {lat['fast_no_llm']['mean']} |",
+        f"| **Gemini Fallback (LLM)** | {lat['llm_fallback']['count']} | {lat['llm_fallback']['p50']} | {lat['llm_fallback']['p95']} | {lat['llm_fallback']['mean']} |",
+        "",
+    ]
+    rpt = docs_dir / "eval_report.md"
+    if rpt.exists():
+        rpt.write_text(rpt.read_text(encoding="utf-8").rstrip() + "\n" + "\n".join(lat_md), encoding="utf-8")
+    print(f"LATENCY SUMMARY | zero-LLM={lat['zero_llm_turn_pct']}% | overall p50={lat['overall']['p50']}ms p95={lat['overall']['p95']}ms | fast p50={lat['fast_no_llm']['p50']}ms | llm p50={lat['llm_fallback']['p50']}ms")
     print("Saved report to docs/eval_report.md and docs/eval_results.json")
 
 

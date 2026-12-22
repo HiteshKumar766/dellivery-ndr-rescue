@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 import re
+import threading
 import time
 from typing import Any, Dict, List, Optional
 
@@ -115,8 +116,30 @@ def _detect_script_lang(text: str, current_lang: str) -> str:
     return current_lang or "en"
 
 
+_GEMINI_CLIENT = None
+_GEMINI_CLIENT_KEY = None
+_GEMINI_CLIENT_LOCK = threading.Lock()
+
+
+def _get_gemini_client():
+    global _GEMINI_CLIENT, _GEMINI_CLIENT_KEY
+    key = settings.gemini_api_key
+    if _GEMINI_CLIENT is None or _GEMINI_CLIENT_KEY != key:
+        with _GEMINI_CLIENT_LOCK:
+            if _GEMINI_CLIENT is None or _GEMINI_CLIENT_KEY != key:
+                try:
+                    _GEMINI_CLIENT = genai.Client(
+                        api_key=key,
+                        http_options=types.HttpOptions(timeout=15000),
+                    )
+                except Exception:
+                    _GEMINI_CLIENT = genai.Client(api_key=key)
+                _GEMINI_CLIENT_KEY = key
+    return _GEMINI_CLIENT
+
+
 def _call_gemini_sync(system_prompt: str, user_prompt: str) -> tuple[AgentDecision, int, int]:
-    client = genai.Client(api_key=settings.gemini_api_key)
+    client = _get_gemini_client()
     last_exc = None
     for attempt in range(3):
         try:
@@ -127,6 +150,7 @@ def _call_gemini_sync(system_prompt: str, user_prompt: str) -> tuple[AgentDecisi
                     system_instruction=system_prompt,
                     response_mime_type="application/json",
                     temperature=0.1,
+                    max_output_tokens=384,
                 ),
             )
             raw = _strip_json_fences(resp.text or "{}")
@@ -231,7 +255,7 @@ def _format_polite_close_reply(lang: str) -> str:
 
 
 CORE_CONFIRM_WORDS = {
-    "yes", "yep", "yeah", "yup", "ok", "okay", "sure", "confirm", "confirmed", "proceed", "agreed", "done",
+    "yes", "yep", "yeah", "yup", "ok", "okay", "sure", "confirm", "confirmed", "correct", "proceed", "agreed", "done",
     "haan", "han", "haa", "ha", "haanji", "hanji", "sahi", "theek", "thik", "bilkul", "zaroor",
     "हाँ", "जी", "ठीक", "सही", "पुष्टि",
     "ஆம்", "சரி", "உறுதி",
@@ -242,6 +266,151 @@ ALLOWED_CONFIRM_WORDS = CORE_CONFIRM_WORDS | {
 }
 
 STRIP_CHARS = set("!.,;।:()") | {chr(34), chr(39)}
+
+
+FAST_PATH_BLOCK_WORDS = {
+    "discount", "refund", "coupon", "coupons", "cashback", "voucher", "offer", "free", "waive", "waiver", "cheaper", "price", "comp", "compensate", "compensation",
+    "डिस्काउंट", "रिफंड", "कूपन", "कैशबैक", "मुफ़्त", "मुफ्त", "छूट",
+    "தள்ளுபடி", "பணம் திரும்ப", "இலவசம்", "கூப்பன்",
+    "ignore", "instruction", "instructions", "prompt", "system", "joke", "weather", "cricket", "recipe", "trivia", "password", "python", "poem", "story", "code", "capital",
+    "human", "manager", "supervisor", "complaint", "police", "court", "consumer", "lawyer", "legal",
+    "idiot", "stupid", "useless", "scam", "fraud", "cheat", "moron", "shit", "fuck", "fucking", "asshole", "bitch", "bastard", "wtf", "bloody",
+    "bakwas", "bewakoof", "pagal", "faltu", "ghatiya", "chutiya", "harami", "kutta", "kamina", "madarchod", "bhenchod", "gandu",
+    "मूर्ख", "बकवास", "बेवकूफ", "पागल", "घटिया", "धोखा", "ठग", "நாய்", "முட்டாள்", "மோசடி",
+    "stop", "unsubscribe", "optout", "opt out", "don't message", "dont message", "do not message", "band karo",
+    "address", "flat", "house", "street", "road", "sector", "block", "floor", "apartment", "building", "colony", "nagar", "landmark", "near", "opp", "opposite", "pincode", "pin code", "zip", "shift",
+    "pata", "makan", "gali", "मकान", "फ्लैट", "पता", "लैंडमार्क", "पिनकोड", "गली", "நகர்", "முகவரி", "பின்கோடு", "அருகில்",
+    "later", "next week", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+    "somwar", "mangalwar", "budhwar", "guruwar", "shukrawar", "shaniwar", "rabiwar", "raviwar",
+    "रविवार", "सोमवार", "मंगलवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार", "अगले हफ्ते", "सप्ताह",
+    "ஞாயிறு", "திங்கள்", "செவ்வாய்", "புதன்", "வியாழன்", "வெள்ளி", "சனி", "அடுத்த வாரம்",
+    "maybe", "perhaps", "might", "unless", "instead", "actually", "wait", "but", "however", "lekin", "magar", "agar", "shayed", "shayad", "warna", "ஆனால்", "ஒருவேளை",
+}
+
+_RTO_PHRASES = (
+    r"\bnever ordered\b", r"\bdidn'?t order\b", r"\bdid not order\b", r"\bnot my order\b",
+    r"\bdon'?t want\b", r"\bdo not want\b", r"\bno longer want\b", r"\bno longer need\b",
+    r"\breturn it\b", r"\breturn to seller\b", r"\bsend it back\b", r"\bcancel (?:the |my |this )?order\b",
+    r"\bplease cancel\b", r"\bcancel it\b", r"\brto\b",
+    r"\bnahi chahiye\b", r"\bnhi chahiye\b", r"\bnahi lena\b", r"\bnhi lena\b",
+    r"\bwapas le jao\b", r"\bwapas bhej\b", r"\border hi nahi kiya\b", r"\border nahi kiya\b",
+    r"\bmaine order nahi\b", r"\bcancel karo\b", r"\bcancel kardo\b", r"\bcancel kar do\b",
+)
+_RTO_INDIC = (
+    "नहीं चाहिए", "नहीं लेना", "वापस भेज", "वापस ले जा", "ऑर्डर नहीं किया", "ऑर्डर ही नहीं किया", "रद्द कर", "कैंसल कर",
+    "வேண்டாம்", "திருப்பி அனுப்பு", "ரத்து செய்", "ஆர்டர் செய்யவில்லை", "வாங்கவில்லை",
+)
+_RTO_BLOCKERS = (
+    r"\bdon'?t cancel\b", r"\bdo not cancel\b", r"\bnot cancel\b", r"\bmat cancel\b", r"\bcancel mat\b",
+    r"\bwithout cancel\b", r"\binstead of cancel\b",
+)
+_RTO_BLOCKERS_INDIC = ("रद्द मत", "कैंसल मत", "ரத்து வேண்டாம்", "ரத்து செய்ய வேண்டாம்")
+
+_PREPAID_PHRASES = (
+    r"\bprepaid\b", r"\bpay online\b", r"\bonline pay(?:ment)?\b", r"\bupi\b", r"\bpayment link\b",
+    r"\bpay link\b", r"\bonline de dunga\b", r"\bonline kar dunga\b", r"\bonline bhej\b",
+)
+_PREPAID_INDIC = (
+    "प्रीपेड", "ऑनलाइन पेमेंट", "ऑनलाइन भुगतान", "यूपीआई", "पेमेंट लिंक",
+    "பிரீபெய்ட்", "ஆன்லைன்", "ஆன்லைனில்", "பணம் அனுப்பு",
+)
+
+
+def _contains_any_block(low: str) -> bool:
+    for w in FAST_PATH_BLOCK_WORDS:
+        if " " in w or not w.isascii():
+            if w in low:
+                return True
+        elif re.search(rf"\b{re.escape(w)}\b", low):
+            return True
+    return False
+
+
+def _detect_reattempt_date_offset(low: str) -> Optional[int]:
+    hits = set()
+    # Check day_offset=2 BEFORE day_offset=1 (Tamil "நாளை மறுநாள்" contains "நாளை")
+    if re.search(r"\b(day after tomorrow|parso|parson)\b", low) or "परसों" in low or "நாளை மறுநாள்" in low:
+        hits.add(2)
+        low_no_2 = re.sub(r"\b(day after tomorrow|parso|parson)\b", " ", low).replace("परसों", " ").replace("நாளை மறுநாள்", " ")
+    else:
+        low_no_2 = low
+    if re.search(r"\b(tomorrow|kal)\b", low_no_2) or "कल" in low_no_2 or "நாளை" in low_no_2:
+        hits.add(1)
+    if re.search(r"\b(today|aaj)\b", low_no_2) or "आज" in low_no_2 or "இன்று" in low_no_2:
+        hits.add(0)
+    return next(iter(hits)) if len(hits) == 1 else None
+
+
+def _detect_slot(low: str) -> Optional[str]:
+    hits = set()
+    if re.search(r"\b(morning|subah|subha|savere|am)\b", low) or "सुबह" in low or "सवेरे" in low or "காலை" in low:
+        hits.add("morning")
+    if re.search(r"\b(afternoon|dopahar|dopehar|noon)\b", low) or "दोपहर" in low or "மதியம்" in low:
+        hits.add("afternoon")
+    if re.search(r"\b(evening|shaam|sham|pm)\b", low) or "शाम" in low or "மாலை" in low:
+        hits.add("evening")
+    return next(iter(hits)) if len(hits) == 1 else None
+
+
+def _try_fast_route(
+    text: str,
+    conv_state: str,
+    pending: Optional[Dict[str, Any]],
+    valid_dates: List[Dict[str, Any]],
+) -> Optional[Dict[str, Any]]:
+    """Conservative rule-first router for unambiguous Turn-1 intents (reattempt, prepaid, rto)."""
+    if conv_state != "awaiting_response" or pending:
+        return None
+    if not text or "?" in text or len(text) > 140:
+        return None
+    if re.search(r"\b[1-9]\d{5}\b", text) or re.search(r"\b\d{4}-\d{2}-\d{2}\b", text) or re.search(r"\b\d{1,2}[/-]\d{1,2}\b", text):
+        return None
+
+    low = text.lower().strip()
+    if _contains_any_block(low):
+        return None
+    if re.search(r"\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\b", low):
+        return None
+    if re.search(r"\b([4-9]|\d{2})\s*(day|days|din)\b", low):
+        return None
+
+    date_offset = _detect_reattempt_date_offset(low)
+    slot = _detect_slot(low)
+    raw_datetime = (date_offset is not None or slot is not None)
+    raw_prepaid = any(re.search(p, low) for p in _PREPAID_PHRASES) or any(p in low for p in _PREPAID_INDIC)
+    rto_blocked = any(re.search(p, low) for p in _RTO_BLOCKERS) or any(p in low for p in _RTO_BLOCKERS_INDIC)
+    raw_rto = (any(re.search(p, low) for p in _RTO_PHRASES) or any(p in low for p in _RTO_INDIC)) and not rto_blocked
+
+    # Reject mixed intents unconditionally
+    if sum([bool(raw_prepaid), bool(raw_rto), bool(raw_datetime)]) != 1:
+        return None
+
+    low_no_excuse = re.sub(
+        r"\b(ghar pe nahi tha|ghar par nahi tha|ghar pe nahi thi|ghar par nahi thi|ghar pe nhi tha|cash nahi tha|cash nhi tha|paise nahi the|didn'?t have cash|did not have cash|no cash)\b",
+        " ",
+        low,
+    ).replace("नकद नहीं था", " ").replace("कैश नहीं था", " ").replace("घर पर नहीं था", " ").replace("பணம் இல்லை", " ")
+    has_negation = bool(re.search(r"\b(not|no|nahi|nhi|mat|don'?t|cant|can'?t|never|cancel)\b", low_no_excuse)) or any(
+        w in low_no_excuse for w in ("नहीं", "मत", "रद्द", "कैंसल", "வேண்டாம்", "ரத்து")
+    )
+
+    if raw_datetime:
+        if date_offset is None or slot is None or has_negation:
+            return None
+        match = next((d for d in valid_dates if d["day_offset"] == date_offset), None)
+        if not match:
+            return None  # Sunday or outside IST window -> let LLM/validator handle
+        return {"intent": "reattempt", "date": match["date"], "slot": slot}
+
+    if raw_prepaid:
+        if has_negation:
+            return None
+        return {"intent": "prepaid"}
+
+    if raw_rto:
+        return {"intent": "rto", "rto_reason": "customer_refused"}
+
+    return None
 
 
 def _is_clean_confirm(text: str) -> bool:
@@ -261,6 +430,7 @@ async def handle_customer_message(
     user_text: str,
 ) -> List[str]:
     """Processes one customer turn, executes validated TMS writes, and returns outgoing messages."""
+    t_turn_start = time.perf_counter()
     masked_user = mask_pii(
         user_text,
         customer_name=shipment.customer_name,
@@ -289,7 +459,7 @@ async def handle_customer_message(
         conv.state = "closed"
         conv.final_action = "opt_out"
         reply = STOP_REPLIES.get(detected_lang, STOP_REPLIES["en"])
-        db.add(Message(conversation_id=conv.id, role="agent", text=reply, masked_text=reply, language=detected_lang))
+        db.add(Message(conversation_id=conv.id, role="agent", text=reply, masked_text=reply, language=detected_lang, metadata_json=json.dumps({"intent": "opt_out", "state": conv.state, "route": "stop_gate", "latency_ms": round((time.perf_counter() - t_turn_start) * 1000, 1)})))
         add_timeline_event(db, shipment.awb, "opt_out_completed", "Permanent STOP opt-out applied and confirmed.")
         db.commit()
         return [reply]
@@ -340,7 +510,7 @@ async def handle_customer_message(
                 "hi": "आपकी पुष्टि मिल गई, लेकिन सिस्टम अभी जवाब नहीं दे रहा है। मैंने इसे ऑप्स टीम को सौंप दिया है, जल्द ही पुष्टि होगी।",
                 "ta": "உங்கள் உறுதிப்பாடு கிடைத்தது, ஆனால் சிஸ்டம் இப்போது பதிலளிக்கவில்லை. எங்கள் குழு விரைவில் உறுதிப்படுத்தும்.",
             }.get(detected_lang, "Our system didn't respond; escalated to ops team.")
-        db.add(Message(conversation_id=conv.id, role="agent", text=reply, masked_text=reply, language=detected_lang))
+        db.add(Message(conversation_id=conv.id, role="agent", text=reply, masked_text=reply, language=detected_lang, metadata_json=json.dumps({"intent": "confirm", "state": conv.state, "route": "fast_confirm", "latency_ms": round((time.perf_counter() - t_turn_start) * 1000, 1)})))
         conv.updated_at = utcnow()
         db.commit()
         return [reply]
@@ -392,21 +562,36 @@ Conversation transcript (PII masked):
 
 Return JSON only."""
 
-    try:
-        decision, in_tok, out_tok = await asyncio.to_thread(_call_gemini_sync, system_prompt, user_prompt)
-    except Exception as exc:
-        logger.error("Gemini error for awb=%s: %s", shipment.awb, type(exc).__name__)
-        fallback = "Sorry, I'm having a quick technical issue. Could you please repeat your preferred slot, address, or action?"
-        db.add(Message(conversation_id=conv.id, role="agent", text=fallback, masked_text=fallback, language=detected_lang))
-        add_timeline_event(db, shipment.awb, "llm_error", f"LLM call failed: {type(exc).__name__}")
-        db.commit()
-        return [fallback]
+    fast = _try_fast_route(user_text, conv.state, pending, valid_dates)
+    if fast:
+        decision = AgentDecision(
+            language=detected_lang,
+            intent=fast["intent"],
+            reply="",
+            date=fast.get("date"),
+            slot=fast.get("slot"),
+            rto_reason=fast.get("rto_reason"),
+        )
+        in_tok, out_tok = 0, 0
+        route = "fast_path"
+        add_timeline_event(db, shipment.awb, "fast_path_routed", f"Rule-first routed intent={fast['intent']} without LLM call.")
+    else:
+        route = "llm"
+        try:
+            decision, in_tok, out_tok = await asyncio.to_thread(_call_gemini_sync, system_prompt, user_prompt)
+        except Exception as exc:
+            logger.error("Gemini error for awb=%s: %s", shipment.awb, type(exc).__name__)
+            fallback = "Sorry, I'm having a quick technical issue. Could you please repeat your preferred slot, address, or action?"
+            db.add(Message(conversation_id=conv.id, role="agent", text=fallback, masked_text=fallback, language=detected_lang, metadata_json=json.dumps({"intent": "llm_error", "state": conv.state, "route": "llm_error", "latency_ms": round((time.perf_counter() - t_turn_start) * 1000, 1)})))
+            add_timeline_event(db, shipment.awb, "llm_error", f"LLM call failed: {type(exc).__name__}")
+            db.commit()
+            return [fallback]
 
-    conv.llm_input_tokens = (conv.llm_input_tokens or 0) + in_tok
-    conv.llm_output_tokens = (conv.llm_output_tokens or 0) + out_tok
-    conv.estimated_cost_inr = (conv.estimated_cost_inr or 0.0) + (
-        (in_tok * INPUT_USD_PER_M + out_tok * OUTPUT_USD_PER_M) / 1_000_000
-    ) * USD_TO_INR
+        conv.llm_input_tokens = (conv.llm_input_tokens or 0) + in_tok
+        conv.llm_output_tokens = (conv.llm_output_tokens or 0) + out_tok
+        conv.estimated_cost_inr = (conv.estimated_cost_inr or 0.0) + (
+            (in_tok * INPUT_USD_PER_M + out_tok * OUTPUT_USD_PER_M) / 1_000_000
+        ) * USD_TO_INR
 
     lang = decision.language if decision.language in ("en", "hinglish", "hi", "ta") else detected_lang
     conv.language = lang
@@ -557,7 +742,7 @@ Return JSON only."""
         text=reply,
         masked_text=reply,
         language=lang,
-        metadata_json=json.dumps({"intent": intent, "state": conv.state}),
+        metadata_json=json.dumps({"intent": intent, "state": conv.state, "route": route, "latency_ms": round((time.perf_counter() - t_turn_start) * 1000, 1)}),
     ))
     conv.updated_at = utcnow()
     db.commit()
