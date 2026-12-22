@@ -288,6 +288,14 @@
   let debounceTimer = null;
   let pollTimer = null;
 
+  function toggleMaskedPrompt(btn) {
+    const box = document.getElementById('maskedPromptBox');
+    if (!box) return;
+    const open = box.style.display === 'none' || !box.style.display;
+    box.style.display = open ? 'block' : 'none';
+    if (btn) btn.textContent = open ? 'Hide Masked Prompt' : 'View Masked Prompt';
+  }
+
   function esc(val) {
     if (val === null || val === undefined) return '';
     return String(val)
@@ -426,7 +434,39 @@
 
       if (conv) {
         html += '<div class="section-title">Live Transcript (' + esc(conv.id) + ' - ' + esc(conv.state) + ')</div>';
-        html += '<div class="chat-log">' + d.messages.map(m =>
+        html += (function() {
+        var _sh = (typeof sh !== 'undefined' && sh) ? sh : {};
+        var _conv = (typeof conv !== 'undefined' && conv) ? conv : null;
+        var _msgs = (d && d.messages) ? d.messages : [];
+        var maskedLines = [
+          'Shipment context (PII masked):',
+          '- Brand: ' + (_sh.brand || 'N/A'),
+          '- NDR Reason: ' + (_sh.reason_code || 'N/A'),
+          '- Attempt No: ' + (_sh.attempt_no || 1),
+          '- Payment Mode: ' + (_sh.payment_mode || 'COD'),
+          '- COD Amount: INR ' + Math.round(Number(_sh.cod_amount || 0)),
+          '- City: ' + (_sh.address_city || _sh.city || 'N/A'),
+          '- Conversation state: ' + (_conv ? (_conv.state || 'N/A') : 'none'),
+          '- Pending draft/action: ' + (_conv && _conv.pending_action ? JSON.stringify(_conv.pending_action) : 'none'),
+          '',
+          'Conversation transcript (PII masked):',
+        ].concat(_msgs.map(function(m) {
+          var tag = m.role === 'customer' ? 'CUSTOMER' : (m.role === 'ops' ? 'OPS' : 'AGENT');
+          var rt = (m.metadata && m.metadata.route) ? (' [' + m.metadata.route + ']') : '';
+          return tag + rt + ': ' + (m.masked_text || m.text || '');
+        }));
+        var rc = {};
+        _msgs.forEach(function(m) {
+          if (m.metadata && m.metadata.route) { rc[m.metadata.route] = (rc[m.metadata.route] || 0) + 1; }
+        });
+        var rSum = Object.keys(rc).map(function(k) { return k + ':' + rc[k]; }).join(' | ');
+        return '<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin:8px 0 6px; flex-wrap:wrap;">' +
+          '<span style="font-size:11px; color:#64748b;">' + (rSum ? ('Routes: ' + esc(rSum)) : 'PII-masked prompt inspection') + '</span>' +
+          '<button type="button" class="btn btn-sm" style="background:#f1f5f9; color:#0f172a; border:1px solid #cbd5e1;" onclick="toggleMaskedPrompt(this)">View Masked Prompt</button>' +
+          '</div>' +
+          '<pre id="maskedPromptBox" style="display:none; background:#0f172a; color:#e2e8f0; padding:10px 12px; border-radius:8px; font-size:11px; line-height:1.45; overflow-x:auto; white-space:pre-wrap; margin:0 0 8px; max-height:220px; overflow-y:auto;">' +
+          esc(maskedLines.join('\n')) + '</pre>';
+      })() + '<div class="chat-log">' + d.messages.map(m =>
           '<div class="mini-msg ' + esc(m.role) + '">' + esc(m.text) +
           '<div class="meta">' + esc(m.role.toUpperCase()) + ' - ' + esc(fmtTime(m.created_at)) + '</div></div>'
         ).join('') + '</div>';

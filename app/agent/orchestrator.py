@@ -682,7 +682,7 @@ Return JSON only."""
                 reply, blocked = check_and_sanitize_reply(reply, lang)
                 if blocked:
                     add_timeline_event(db, shipment.awb, "safety_guard_triggered", "Blocked forbidden promise in reply.")
-                db.add(Message(conversation_id=conv.id, role="agent", text=reply, masked_text=reply, language=lang))
+                db.add(Message(conversation_id=conv.id, role="agent", text=reply, masked_text=reply, language=lang, metadata_json=json.dumps({"intent": "address_update", "state": conv.state, "route": "pincode_reject", "latency_ms": round((time.perf_counter() - t_turn_start) * 1000, 1)})))
                 db.commit()
                 return [reply]
             if pin_check.get("city"):
